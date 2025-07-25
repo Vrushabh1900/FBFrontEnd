@@ -23,10 +23,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import apiFetch from '@/lib/api';
+import { Loader2 } from 'lucide-react';
+import { useState } from 'react';
+
 
 const signupSchema = z
   .object({
     username: z.string().min(2, { message: 'Username must be at least 2 characters.' }),
+    fullName: z.string().min(2, { message: 'Full name must be at least 2 characters.' }),
     email: z.string().email({ message: 'Invalid email address.' }),
     password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
     confirmPassword: z.string(),
@@ -39,25 +44,44 @@ const signupSchema = z
 export default function SignupPage() {
   const { toast } = useToast();
   const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<z.infer<typeof signupSchema>>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
       username: '',
+      fullName: '',
       email: '',
       password: '',
       confirmPassword: '',
     },
   });
 
-  function onSubmit(values: z.infer<typeof signupSchema>) {
-    console.log(values);
-    toast({
-      title: 'Account Created!',
-      description: 'Welcome to Echo Blog. Please log in.',
-    });
-    // Mock signup, redirect to login
-    router.push('/login');
+  async function onSubmit(values: z.infer<typeof signupSchema>) {
+    setIsLoading(true);
+    try {
+        const { confirmPassword, ...signupData } = values;
+        await apiFetch('/users/register', {
+            method: 'POST',
+            body: JSON.stringify(signupData),
+        });
+
+        toast({
+            title: 'Account Created!',
+            description: 'Welcome to Echo Blog. Please log in.',
+        });
+        
+        router.push('/login');
+
+    } catch (error: any) {
+        toast({
+            title: 'Signup Failed',
+            description: error.message || 'An unexpected error occurred.',
+            variant: 'destructive',
+        });
+    } finally {
+        setIsLoading(false);
+    }
   }
 
   return (
@@ -80,6 +104,19 @@ export default function SignupPage() {
                     <FormLabel>Username</FormLabel>
                     <FormControl>
                       <Input placeholder="yourusername" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="fullName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Your Full Name" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -124,7 +161,8 @@ export default function SignupPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full">
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Create an account
               </Button>
             </form>

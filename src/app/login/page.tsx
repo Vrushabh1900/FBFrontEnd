@@ -23,6 +23,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import apiFetch from '@/lib/api';
+import { Loader2 } from 'lucide-react';
+import { useState } from 'react';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -32,6 +35,7 @@ const loginSchema = z.object({
 export default function LoginPage() {
   const { toast } = useToast();
   const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -41,14 +45,34 @@ export default function LoginPage() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof loginSchema>) {
-    console.log(values);
-    toast({
-      title: 'Login Successful',
-      description: "Welcome back! You're being redirected.",
-    });
-    // Mock login, redirect to home
-    router.push('/');
+  async function onSubmit(values: z.infer<typeof loginSchema>) {
+    setIsLoading(true);
+    try {
+      const response = await apiFetch('/users/login', {
+        method: 'POST',
+        body: JSON.stringify(values),
+      });
+
+      console.log('Login response:', response);
+
+      toast({
+        title: 'Login Successful',
+        description: "Welcome back! You're being redirected.",
+      });
+      // Redirect to home and refresh to update header state
+      router.push('/');
+      router.refresh();
+
+    } catch (error: any) {
+      console.error('Login error', error);
+      toast({
+        title: 'Login Failed',
+        description: error.message || 'An unexpected error occurred.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -94,10 +118,11 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full">
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Login
               </Button>
-              <Button variant="outline" className="w-full">
+              <Button variant="outline" className="w-full" disabled={isLoading}>
                 Login with Google
               </Button>
             </form>
